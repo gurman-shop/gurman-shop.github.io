@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Гурман · Заказы</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<style>
+:root{--bg:#f3e9d0;--card:#fbf4e2;--ink:#14231b;--green:#0b4a34;--gold:#b88a2e;--soft:#e4d6b3}
+@media (prefers-color-scheme:dark){:root{--bg:#0b1812;--card:#13261c;--ink:#f1e8cf;--green:#3fb386;--gold:#dcae4f;--soft:#21392b}}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,"Segoe UI",Arial,sans-serif}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 22px;border-bottom:1px solid var(--soft);position:sticky;top:0;background:var(--bg);z-index:5}
+header b{font:700 22px Georgia,serif;color:var(--green)}
+button{font:inherit;color:inherit;cursor:pointer}
+.hid{display:none!important}
+main{max-width:900px;margin:auto;padding:26px 18px 70px}
+h1{font:700 30px Georgia,serif;color:var(--green);margin-bottom:16px}
+.card{background:var(--card);border:1px solid var(--soft);border-radius:18px;padding:18px;margin-bottom:16px}
+.card h3{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font:700 19px Georgia,serif}
+.badge{font:600 12px system-ui;padding:4px 12px;border-radius:20px;background:var(--gold);color:#fff}
+.badge.new{background:#b3261e}.badge.done{background:var(--green)}.badge.no{background:#777}
+ul{margin:8px 0 8px 20px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.chip{padding:8px 15px;border-radius:22px;border:1.5px solid var(--gold);background:none;font-size:14px}
+.chip.sel{background:var(--gold);color:#fff}
+input{flex:1;min-width:170px;padding:11px 13px;border-radius:12px;border:1.5px solid var(--soft);background:var(--bg);color:var(--ink);font:inherit}
+.btn{background:var(--green);color:#fff;border:0;padding:12px 26px;border-radius:30px;font-weight:600}
+.login{max-width:380px;margin:60px auto}.login input{display:block;width:100%;margin-bottom:12px}
+.err{color:#b3261e;min-height:22px;margin-bottom:8px}
+.msg{font-size:14px;padding:6px 10px;margin-top:6px;border-left:3px solid var(--gold);background:var(--bg);border-radius:6px}
+.msg small{opacity:.6;margin-right:6px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,120px);background:var(--green);color:#fff;padding:12px 24px;border-radius:30px;transition:transform .4s}
+.toast.on{transform:translate(-50%,0)}
+a{color:var(--green)}
+</style>
+</head>
+<body>
+<header><b>Гурман · Заказы</b><button class="chip hid" id="out">Выйти</button></header>
+<main id="m"></main>
+<div class="toast" id="ts"></div>
+<script src="config.js"></script>
+<script>
+var C=window.GURMAN_CONFIG||{},S=null,O=[],MS={},first=true,known=0,timer=null;
+var $=function(i){return document.getElementById(i)};
+var ST={new:'Новый',ok:'Принят',done:'Доставлен',no:'Отменён'};
+var QR=['Заказ в пути','Не можем доставить сегодня, позвоним вам','Проблема с товаром, позвоним вам'];
+try{S=JSON.parse(localStorage.getItem('gurman-admin')||'null')}catch(e){}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})}
+function tm(x){return new Date(x).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}
+var tt;function toast(m){var t=$('ts');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(function(){t.classList.remove('on')},2200)}
+function beep(){try{var a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=880;g.gain.value=.15;o.start();o.stop(a.currentTime+.25)}catch(e){}}
+function hdr(tk){return {'Content-Type':'application/json',apikey:C.key,Authorization:'Bearer '+tk}}
+async function auth(body,gt){
+ var r=await fetch(C.url+'/auth/v1/token?grant_type='+gt,{method:'POST',headers:hdr(C.key),body:JSON.stringify(body)}),d=await r.json();
+ if(!r.ok)throw new Error(d.error_description||d.msg||'Не удалось войти');
+ S={at:d.access_token,rt:d.refresh_token};try{localStorage.setItem('gurman-admin',JSON.stringify(S))}catch(e){}
+}
+async function api(path,method,body,prefer){
+ var go=function(){var h=hdr(S.at);if(prefer)h.Prefer=prefer;return fetch(C.url+'/rest/v1/'+path,{method:method||'GET',headers:h,body:body?JSON.stringify(body):undefined})};
+ var r=await go();
+ if(r.status===401){try{await auth({refresh_token:S.rt},'refresh_token');r=await go()}catch(e){logout();throw e}}
+ if(!r.ok)throw new Error('HTTP '+r.status);
+ var t=await r.text();return t?JSON.parse(t):null;
+}
+function logout(){S=null;clearInterval(timer);try{localStorage.removeItem('gurman-admin')}catch(e){}loginView()}
+function loginView(){
+ $('out').classList.add('hid');first=true;
+ if(!C.url||!C.key){$('m').innerHTML='<div class="card"><h3>Нужна настройка</h3><p style="margin-top:8px">Заполните файл <b>config.js</b> данными из Supabase. Инструкция в файле НАСТРОЙКА.md.</p></div>';return}
+ $('m').innerHTML='<form class="login card" id="lf"><h1>Вход</h1><input id="em" type="email" placeholder="Email владельца" autocomplete="username" required><input id="pw" type="password" placeholder="Пароль" autocomplete="current-password" required><div class="err" id="er"></div><button class="btn" type="submit">Войти</button></form>';
+ $('lf').onsubmit=async function(e){e.preventDefault();$('er').textContent='';try{await auth({email:$('em').value.trim(),password:$('pw').value},'password');beep();start()}catch(x){$('er').textContent=x.message}};
+}
+async function load(){
+ try{
+  var a=await Promise.all([api('orders?select=*&order=created_at.desc&limit=200'),api('messages?select=*&order=created_at.asc&limit=1000')]);
+  O=a[0];MS={};a[1].forEach(function(x){(MS[x.order_id]=MS[x.order_id]||[]).push(x)});
+  if(!first&&O.length>known){beep();toast('Новый заказ!');document.title='● Новый заказ · Гурман'}
+  known=O.length;first=false;draw();
+ }catch(e){if($('lst'))$('lst').insertAdjacentHTML('afterbegin','')}
+}
+function draw(){
+ var box=$('lst');if(!box)return;
+ var ae=document.activeElement,sid=ae&&ae.dataset&&ae.dataset.rin,ss=ae&&ae.selectionStart,dr={};
+ box.querySelectorAll('[data-rin]').forEach(function(i){dr[i.dataset.rin]=i.value});
+ box.innerHTML=O.length?O.map(function(o){
+  var cs=o.status||'new';
+  return '<div class="card"><h3><span>№'+esc(o.no)+' · '+tm(o.created_at)+'</span><span class="badge '+esc(cs)+'">'+(ST[cs]||esc(cs))+'</span></h3>'+
+  '<p style="margin-top:6px"><b>'+esc(o.name)+'</b> · <a href="tel:'+esc(o.phone)+'">'+esc(o.phone)+'</a><br>'+esc(o.addr)+(o.note?'<br><i>'+esc(o.note)+'</i>':'')+'</p>'+
+  '<ul>'+(o.items||[]).map(function(i){return '<li>'+esc(i.name)+(i.v?' ('+esc(i.v)+')':'')+' × '+esc(i.q)+' '+(i.unit==='кг'?'кг':'шт')+'</li>'}).join('')+'</ul><b>Итого: '+esc(o.total)+' риал · оплата при получении</b>'+
+  '<div class="row">'+['ok','done','no'].map(function(k){return '<button class="chip'+(cs===k?' sel':'')+'" data-st="'+k+'" data-o="'+esc(o.id)+'">'+{ok:'Принять',done:'Доставлен',no:'Отменить'}[k]+'</button>'}).join('')+'</div>'+
+  '<div class="row"><input data-rin="'+esc(o.id)+'" placeholder="Ответ клиенту" maxlength="300"><button class="chip" data-rep="'+esc(o.id)+'">Ответить</button></div>'+
+  '<div class="row">'+QR.map(function(q){return '<button class="chip" data-q="'+esc(q)+'" data-o="'+esc(o.id)+'">'+esc(q)+'</button>'}).join('')+'</div>'+
+  (MS[o.id]||[]).map(function(m){return '<div class="msg"><small>'+tm(m.created_at)+'</small>'+esc(m.body)+'</div>'}).join('')+'</div>'
+ }).join(''):'<p>Заказов пока нет.</p>';
+ box.querySelectorAll('[data-rin]').forEach(function(i){if(dr[i.dataset.rin])i.value=dr[i.dataset.rin]});
+ if(sid){var f=box.querySelector('[data-rin="'+sid+'"]');if(f){f.focus();try{f.setSelectionRange(ss,ss)}catch(e){}}}
+}
+async function say(o,text,kind){await api('messages','POST',{order_id:o.id,token:o.token,no:o.no,body:text,kind:kind},'return=minimal')}
+function start(){
+ $('out').classList.remove('hid');
+ $('m').innerHTML='<h1>Заказы</h1><div id="lst"><p>Загрузка…</p></div>';
+ $('lst').onclick=async function(e){
+  var t=e.target.closest('button');if(!t)return;
+  var id=t.dataset.o||t.dataset.rep,o=O.filter(function(x){return x.id===id})[0];if(!o)return;
+  try{
+   if(t.dataset.st){await api('orders?id=eq.'+encodeURIComponent(o.id),'PATCH',{status:t.dataset.st},'return=minimal');await say(o,{ok:'Заказ принят и готовится.',done:'Заказ доставлен. Приятного аппетита!',no:'К сожалению, заказ отменён. Мы свяжемся с вами по телефону.'}[t.dataset.st],'status');toast('Статус обновлён');load()}
+   else if(t.dataset.q){$('lst').querySelector('[data-rin="'+o.id+'"]').value=t.dataset.q}
+   else if(t.dataset.rep){var i=$('lst').querySelector('[data-rin="'+o.id+'"]'),v=i.value.trim();if(!v)return;await say(o,v,'msg');i.value='';toast('Ответ отправлен');load()}
+  }catch(x){toast('Не удалось. Попробуйте ещё раз.')}
+ };
+ load();clearInterval(timer);timer=setInterval(load,8000);
+}
+$('out').onclick=logout;
+document.addEventListener('visibilitychange',function(){if(!document.hidden)document.title='Гурман · Заказы'});
+if(S&&C.url&&C.key)start();else loginView();
+</script>
+</body>
+</html>

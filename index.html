@@ -74,6 +74,9 @@ main.out{opacity:0;transform:translateY(16px)}
 .dt h1{font-size:clamp(36px,6vw,54px);color:var(--green)}
 .dt .price{font-size:32px;margin:10px 0}
 .dt .lead{margin:6px 0 20px;max-width:46ch}
+.dt .benefits{margin:0 0 20px;padding-left:20px}.dt .benefits li{margin:8px 0}
+.dt .variant-info{margin:14px 0;padding:14px;border:1px solid var(--soft);border-radius:16px;background:var(--card)}
+.dt .variant-info p{margin:7px 0}.dt .variant-info b{color:var(--green)}
 .lbl{font-weight:600;margin:16px 0 8px}
 .chips{display:flex;gap:10px;flex-wrap:wrap}
 .chip{padding:11px 24px;border-radius:30px;border:1.5px solid var(--gold);background:none;transition:background .3s,color .3s,transform .3s}
@@ -197,7 +200,10 @@ var IMG={p:"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAcFBQYFBAcGB
 var P=[
 {id:'pelmeni',n:'Пельмени',tag:'Говядина или микс',d:'Тонкое тесто и сочная начинка. Выберите классическую говядину или микс — мы лепим их небольшими партиями.',price:40,unit:'кг',step:1,vars:['Говядина','Микс'],how:'Опустите в кипящую подсоленную воду и аккуратно помешайте. Когда всплывут, варите ещё 5–7 минут. Подавайте со сметаной и зеленью.',img:IMG.p},
 {id:'vareniki',n:'Вареники',tag:'С картошкой',d:'Нежные вареники с картофельной начинкой. Подавайте с жареным луком, маслом и сметаной.',price:25,unit:'кг',step:1,vars:[],how:'Варите в подсоленной воде 5–7 минут после того, как всплывут. Полейте маслом и подайте с жареным луком и сметаной.',img:IMG.v},
-{id:'hleb',n:'Хлеб',tag:'Свежая буханка',d:'Хлеб с хрустящей корочкой и ароматным мякишем, выпеченный в тот же день.',price:15,unit:'буханка',step:1,vars:[],how:'Храните в бумаге или в льняном мешочке. Чтобы вернуть хрустящую корочку, прогрейте 5 минут в духовке при 180 °C.',img:IMG.b}
+{id:'hleb',n:'Хлеб',tag:'На живой закваске',d:'Ремесленный домашний хлеб на живой закваске. Изготовлен по технологии длительной холодной ферментации (7 часов). Только 4 честных ингредиента: мука, вода, соль и закваска — без промышленных дрожжей, сахара, улучшителей и семян.',benefits:['Зреет в холоде 7 часов — легко усваивается и не вызывает тяжести.','Долго остаётся свежим и не черствеет.','Насыщенный аромат настоящего зерна без лишней кислоты.'],price:15,unit:'буханка',step:1,vars:['Пшеничный тартин (классический)','Хлеб с добавлением цельнозерновой муки'],variantLabel:'Вид хлеба',variantPrompt:'Сначала выберите вид хлеба.',variantDetails:[
+{description:'Воздушный, пористый мякиш и тонкая хрустящая золотистая корочка. Идеально подходит к супам, сырам и утреннему кофе.',ingredients:'Мука пшеничная, вода, живая закваска, соль.',weight:'800 г',price:'15 SAR'},
+{description:'Сбалансированное сочетание пшеничной и цельнозерновой муки. Глубокий хлебный вкус, богат клетчаткой и витаминами, даёт долгое чувство сытости.',ingredients:'Мука пшеничная, мука цельнозерновая, вода, живая закваска, соль.',weight:'800 г',price:'15 SAR'}
+],how:'Храните в бумаге или в льняном мешочке. Чтобы вернуть хрустящую корочку, прогрейте 5 минут в духовке при 180 °C.',img:IMG.b}
 ];
 var $=function(i){return document.getElementById(i)};
 var cart=[];
@@ -331,8 +337,11 @@ function home(){
  return '<section class="hero">'+stars()+'<div><h1>'+letters('Гурман')+'</h1><div class="ar">غورميه</div></div><a class="btn" href="#" id="to">Выбрать</a></section>'+MQ+'<section class="shop" id="shop"><h2 class="rv">Наше меню</h2>'+STAR+FLT+'<div class="grid">'+cs+'</div></section>';
 }
 function page(p){
- var v=p.vars.length?'<div class="lbl">Начинка</div><div class="chips" id="chips">'+p.vars.map(function(x,i){return '<button class="chip" data-v="'+i+'">'+x+'</button>'}).join('')+'</div>':'';
- return '<section class="pg"><button class="back" id="back" style="grid-column:1/-1;justify-self:start;margin:0">← Назад к меню</button><div class="pic"><img src="'+p.img+'" alt="'+p.n+'"></div><div class="dt"><h1>'+p.n+heart(p.id)+'</h1><div class="price">'+p.price+' риал <small>/ '+p.unit+'</small></div><div>'+v+'<div class="lbl">Количество</div><div class="qty"><button id="m" aria-label="Меньше">−</button><b id="q"></b><button id="pl" aria-label="Больше">+</button></div><div class="tot" id="t"></div><br><button class="btn" id="add">Добавить в корзину</button><div class="note" id="nt"></div></div></div></section><section class="shop" style="padding-top:20px"><h2>Вместе вкуснее</h2>'+STAR+'<div class="grid">'+P.filter(function(x){return x.id!==p.id}).map(card).join('')+'</div></section>';
+ var v=p.vars.length?'<div class="lbl">'+(p.variantLabel||'Начинка')+'</div><div class="chips" id="chips">'+p.vars.map(function(x,i){return '<button class="chip" data-v="'+i+'">'+x+'</button>'}).join('')+'</div>':'';
+ var lead=p.benefits&&p.d?'<p class="lead">'+p.d+'</p>':'';
+ var benefits=p.benefits&&p.benefits.length?'<ul class="benefits">'+p.benefits.map(function(x){return '<li>'+x+'</li>'}).join('')+'</ul>':'';
+ var variantInfo=p.variantDetails?'<div class="variant-info" id="variant-info">Выберите вид хлеба, чтобы увидеть описание, состав, вес и цену.</div>':'';
+ return '<section class="pg"><button class="back" id="back" style="grid-column:1/-1;justify-self:start;margin:0">← Назад к меню</button><div class="pic"><img src="'+p.img+'" alt="'+p.n+'"></div><div class="dt"><h1>'+p.n+heart(p.id)+'</h1>'+lead+benefits+'<div class="price">'+p.price+' риал <small>/ '+p.unit+'</small></div><div>'+v+variantInfo+'<div class="lbl">Количество</div><div class="qty"><button id="m" aria-label="Меньше">−</button><b id="q"></b><button id="pl" aria-label="Больше">+</button></div><div class="tot" id="t"></div><br><button class="btn" id="add">Добавить в корзину</button><div class="note" id="nt"></div></div></div></section><section class="shop" style="padding-top:20px"><h2>Вместе вкуснее</h2>'+STAR+'<div class="grid">'+P.filter(function(x){return x.id!==p.id}).map(card).join('')+'</div></section>';
 }
 function bind(p){var hh=location.hash;if(hh==='#checkout')return coInit();
  var rv=document.querySelectorAll('.rv');
@@ -344,11 +353,11 @@ function bind(p){var hh=location.hash;if(hh==='#checkout')return coInit();
  $('back').onclick=function(){location.hash=''};
  function upd(pop){$('q').textContent=fmt(q,p);var t=$('t');t.textContent=num(q*p.price)+' риал';if(pop){t.classList.add('pop');setTimeout(function(){t.classList.remove('pop')},220)}}
  upd();
- document.querySelectorAll('[data-v]').forEach(function(b){b.onclick=function(){vr=+b.dataset.v;document.querySelectorAll('.chip').forEach(function(c,i){c.classList.toggle('sel',i===vr)});$('nt').textContent=''}});
+ document.querySelectorAll('[data-v]').forEach(function(b){b.onclick=function(){vr=+b.dataset.v;document.querySelectorAll('.chip').forEach(function(c,i){c.classList.toggle('sel',i===vr)});$('nt').textContent='';if(p.variantDetails){var d=p.variantDetails[vr];$('variant-info').innerHTML='<p>'+d.description+'</p><p><b>Состав:</b> '+d.ingredients+'</p><p><b>Вес:</b> '+d.weight+'</p><p><b>Цена:</b> '+d.price+'</p>'}}});
  $('m').onclick=function(){if(q>p.step){q=num(q-p.step);upd(1)}};
  $('pl').onclick=function(){q=num(q+p.step);upd(1)};
  $('add').onclick=function(){
-  if(p.vars.length&&vr<0){var c=$('chips');c.classList.remove('err');void c.offsetWidth;c.classList.add('err');$('nt').textContent='Сначала выберите начинку: говядина или микс.';return}
+  if(p.vars.length&&vr<0){var c=$('chips');c.classList.remove('err');void c.offsetWidth;c.classList.add('err');$('nt').textContent=p.variantPrompt||'Сначала выберите вариант.';return}
   addItem(p.id,vr>=0?p.vars[vr]:'',q,$('add'));
   
   
